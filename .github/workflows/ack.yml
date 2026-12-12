@@ -22,6 +22,7 @@ jobs:
             *" pause "*)   msg="Received. Nothing new will go to this project until the date given (30 days if none). This is in effect by $(by '1 hour'), and this issue will say when it is." ;;
             *" problem "*) msg="Received. The project is paused while a person reads this, by $(by '1 day'). The answer will be here." ;;
             *" fix "*)     msg="Received. The issue goes through the usual checks, and the answer (a pull request, or a no with the reason) will be here by $(by '2 days')." ;;
+            *" contact "*) msg="Received. A reply will be here by $(by '2 days')." ;;
             *" site "*)    msg="Received. This will be done by $(by '1 day'), and this issue will say what changed." ;;
             *)             msg="Received. A reply will be here within two days." ;;
           esac
