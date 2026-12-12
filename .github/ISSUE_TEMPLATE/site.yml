@@ -1,0 +1,26 @@
+name: Correct or remove something on the site
+description: A story, a chart or your project's name. It comes down first and is discussed after.
+title: "Site: "
+labels: [site]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      placeholder: https://dirtyvanity-pbc.github.io/oss-contributions/blog/...
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What you want
+      options:
+        - Remove it
+        - Correct it
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Details
+      description: What is wrong, or what should go. Optional for a removal.

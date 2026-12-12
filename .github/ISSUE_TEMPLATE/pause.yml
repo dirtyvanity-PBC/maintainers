@@ -1,0 +1,34 @@
+name: Pause until a date
+description: Nothing new in your project until the date you pick. In effect within an hour.
+title: "Pause: "
+labels: [pause]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a release, a freeze or a busy month. No reason needed. On the date, the pause ends on its own and this
+        issue gets a note; nothing is sent the same day.
+  - type: input
+    id: repo
+    attributes:
+      label: Project
+      placeholder: owner/name
+    validations:
+      required: true
+  - type: input
+    id: until
+    attributes:
+      label: Until
+      description: A date, YYYY-MM-DD. Leave empty for 30 days.
+      placeholder: "2027-01-31"
+  - type: checkboxes
+    id: open
+    attributes:
+      label: Open pull requests
+      options:
+        - label: Also close the pull requests dirtyvanity has open in this project
+  - type: textarea
+    id: note
+    attributes:
+      label: Anything else
+      description: Optional.

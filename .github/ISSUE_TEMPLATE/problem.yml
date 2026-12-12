@@ -1,0 +1,28 @@
+name: Report a problem with our conduct
+description: A pull request or reply that wasted your time or fell short. Your project is paused while a person reads it.
+title: "Problem: "
+labels: [problem]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The project is paused at once, before anyone reads the details, and a person (not an agent) reads this
+        within a day and answers here.
+  - type: input
+    id: link
+    attributes:
+      label: Where
+      description: Link to the pull request, comment or issue.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What would make it right
+      description: Optional. For example, close the pull request, or stop for good.
