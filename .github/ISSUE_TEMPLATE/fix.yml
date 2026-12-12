@@ -6,7 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        The issue goes through the same gates as everything else (Method page). The answer is a pull request, or a
+        For the project's own maintainers: we check from public GitHub data that your account maintains it. The issue
+        goes through the same gates as everything else (Method page). The answer is a pull request, or a
         no with the reason. A yes is never a promise to merge: your review decides.
   - type: input
     id: issue

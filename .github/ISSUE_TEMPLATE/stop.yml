@@ -1,13 +1,15 @@
 name: Stop contributing to a project
-description: No new pull requests, comments or issue claims in your project, for good. In effect within an hour.
+description: "For maintainers: no new pull requests, comments or issue claims in your project, for good. In effect within an hour."
 title: "Stop: "
 labels: [stop]
 body:
   - type: markdown
     attributes:
       value: |
-        No reason needed, and nobody has to prove they maintain the project: a request for less is always honored.
-        Within an hour the project is on the do-not-contribute list, and this issue says when that happened.
+        For the project's own maintainers. No reason needed. We check from public GitHub data that your account
+        maintains the project (you own it, GitHub marks you a member or collaborator there, or you merge pull requests
+        there). Then, within an hour, the project is on the do-not-contribute list, and this issue says when.
+        From anyone else the request takes no effect; a person reads it in case we failed to recognize you.
   - type: input
     id: repo
     attributes:

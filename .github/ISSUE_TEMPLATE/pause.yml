@@ -1,13 +1,13 @@
 name: Pause until a date
-description: Nothing new in your project until the date you pick. In effect within an hour.
+description: "For maintainers: nothing new in your project until the date you pick. In effect within an hour."
 title: "Pause: "
 labels: [pause]
 body:
   - type: markdown
     attributes:
       value: |
-        For a release, a freeze or a busy month. No reason needed. On the date, the pause ends on its own and this
-        issue gets a note; nothing is sent the same day.
+        For the project's own maintainers: a release, a freeze or a busy month. No reason needed. We check from public
+        GitHub data that your account maintains the project. On the date, the pause ends on its own.
   - type: input
     id: repo
     attributes:
