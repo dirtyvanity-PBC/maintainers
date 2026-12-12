@@ -1,0 +1,33 @@
+name: Ask for a fix
+description: Point at an issue in your project you would like fixed. Answer within two days.
+title: "Fix: "
+labels: [fix]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The issue goes through the same gates as everything else (Method page). The answer is a pull request, or a
+        no with the reason. A yes is never a promise to merge: your review decides.
+  - type: input
+    id: issue
+    attributes:
+      label: Issue
+      description: Link to the issue.
+      placeholder: https://github.com/owner/name/issues/123
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your role in the project
+      options:
+        - Maintainer
+        - Contributor
+        - User
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What a good fix looks like
+      description: Optional. Constraints, the approach you would accept, tests you want.

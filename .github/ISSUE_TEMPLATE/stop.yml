@@ -1,0 +1,29 @@
+name: Stop contributing to a project
+description: No new pull requests, comments or issue claims in your project, for good. In effect within an hour.
+title: "Stop: "
+labels: [stop]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        No reason needed, and nobody has to prove they maintain the project: a request for less is always honored.
+        Within an hour the project is on the do-not-contribute list, and this issue says when that happened.
+  - type: input
+    id: repo
+    attributes:
+      label: Project
+      description: The GitHub repository, as owner/name. Use owner/* for every repository of an owner.
+      placeholder: owner/name
+    validations:
+      required: true
+  - type: checkboxes
+    id: open
+    attributes:
+      label: Open pull requests
+      options:
+        - label: Also close the pull requests dirtyvanity has open in this project
+  - type: textarea
+    id: note
+    attributes:
+      label: Anything else
+      description: Optional.
