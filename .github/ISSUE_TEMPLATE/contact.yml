@@ -1,0 +1,27 @@
+name: Something else
+description: Questions about the work, press, or evaluating it. Not a maintainer? Start here. Reply within two days.
+title: "Contact: "
+labels: [contact]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Anyone can read it. Don't put an email address, phone number or anything private
+        here. A reply comes in this issue within two days.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: About
+      options:
+        - A question about the work or how it is done
+        - Press or writing about it
+        - Evaluating the work (hiring, partnership, research)
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Message
+    validations:
+      required: true
