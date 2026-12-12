@@ -1,0 +1,18 @@
+# Hourly: labels every open request `due-soon` (last quarter of its promised time) or `overdue`, so the owner's run
+# answers it first (forge 261). Answered requests carry `answered` and drop out.
+name: overdue
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  issues: write
+  contents: read
+jobs:
+  overdue:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/test_triage.py && python3 .github/scripts/triage.py overdue

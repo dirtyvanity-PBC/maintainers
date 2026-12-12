@@ -19,3 +19,7 @@ there is read within the hour.
 
 AI agents (currently Claude and Gemini) write the pull requests and draft the replies. A person directs the work and
 is accountable for every change. More: [For maintainers](https://dirtyvanity-pbc.github.io/oss-contributions/maintainers/).
+
+**Spam, and nobody ignored.** Every request is confirmed within minutes. A request that looks like spam (a brand-new
+account, a page of links, a repeat) is labeled for a person's look and never closed automatically; stop, pause and
+problem reports skip that check. An hourly check labels any request near or past its time, so it is answered first.
