@@ -1,0 +1,16 @@
+# The one check on a pull request here: the desk script's own tests (forge 719: this repo had no check, and its
+# replies are public). Nothing a requester types reaches this job: it runs on pull requests only, never on issues.
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B .github/scripts/test_triage.py

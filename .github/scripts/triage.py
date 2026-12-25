@@ -173,6 +173,7 @@ def hold(k, n, login, repo, verified, get):
     of the account's open stop and pause requests with a lower number are unverified. One account can't hold project
     after project. Earlier requests are counted by number and by the form's own label, which is there from creation,
     not by `held`: that label arrives seconds later, so a burst filed in one minute would each have counted none.
+    Of those, only one may name a whole owner (`owner/*`).
     A count we couldn't read holds nothing, because the reply must not promise a hold that the limit would refuse."""
     if k not in HOLDS or verified or not repo:
         return False
@@ -183,6 +184,9 @@ def hold(k, n, login, repo, verified, get):
     names = lambda i: {l["name"] for l in i.get("labels", [])}
     before = [i for i in mine if "pull_request" not in i and i["number"] < n and names(i) & HOLDS
               and "verified-maintainer" not in names(i)]
+    # one whole owner at most (Hazel, forge 719): `owner/*` reaches every repository there on an unverified word
+    if repo.endswith("/*") and any((project(i.get("body")) or "").endswith("/*") for i in before):
+        return False
     return len(before) < HOLD_LIMIT
 
 

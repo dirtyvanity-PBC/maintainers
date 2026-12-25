@@ -159,6 +159,18 @@ class Verify(unittest.TestCase):
         self.assertTrue(triage.hold("stop", 50, "someone", "a/b", False, self.held_by(5, first=51)))
         self.assertFalse(triage.hold("stop", 50, "someone", "a/b", False, self.held_by(3, labels=("pause",))))
 
+    def test_one_account_holds_one_whole_owner_at_most(self):
+        def mine(*projects):
+            return lambda path: [{"number": 30 + i, "labels": [{"name": "stop"}],
+                                  "body": f"### Project\n\n{p}\n\n### Open pull requests"}
+                                 for i, p in enumerate(projects)]
+        self.assertTrue(triage.hold("stop", 50, "someone", "nunit/*", False, mine()))
+        self.assertTrue(triage.hold("stop", 50, "someone", "nunit/*", False, mine("acme/widgets", "acme/gadgets")))
+        self.assertFalse(triage.hold("stop", 50, "someone", "nunit/*", False, mine("acme/*")))
+        self.assertFalse(triage.hold("pause", 50, "someone", "nunit/*", None, mine("acme/widgets", "other/*")))
+        self.assertTrue(triage.hold("stop", 50, "someone", "nunit/docs", False, mine("acme/*")))   # one repo: the three
+        self.assertFalse(triage.hold("stop", 50, "someone", "nunit/docs", False, mine("a/*", "b/c", "d/e")))
+
     def test_an_unverified_stop_or_pause_holds_at_once(self):
         for k in ("stop", "pause"):
             for verified in (False, None):
