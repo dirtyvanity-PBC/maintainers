@@ -15,7 +15,7 @@ can stop, pause or ask us for something here. Anyone else can reach us with the 
 
 Only a project's own maintainers can stop, pause or direct our work there: we check from public GitHub data (you own
 the repo, GitHub marks you a member or collaborator there, or you merge pull requests there). When that check can't
-confirm it, a stop or a pause still holds our work at the project while a person checks (up to three projects for one
+confirm it, a stop or a pause still holds our work at the project while a person checks (up to three open requests for one
 account), and it stands only if a maintainer asked. Any other request from someone else takes no effect, and a person
 reads it in case we failed to recognize a maintainer. Requests are
 public issues; the site never lists who stopped or paused us. About one pull request? Comment on it: every comment

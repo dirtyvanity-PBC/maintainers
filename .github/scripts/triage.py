@@ -168,17 +168,22 @@ def verdict(login, repo, get):
     return (["verified-maintainer"], True) if signs else (["unverified", "needs-look"], False)
 
 
-def hold(k, login, repo, verified, get):
-    """True when an unverified stop or pause holds our work at once: a project is named, and the account has fewer
-    than HOLD_LIMIT such holds open here. One account can't hold project after project, and a count we couldn't
-    read holds nothing, because the reply must not promise a hold that the limit would refuse."""
+def hold(k, n, login, repo, verified, get):
+    """True when an unverified stop or pause holds our work at once: a project is named, and fewer than HOLD_LIMIT
+    of the account's open stop and pause requests with a lower number are unverified. One account can't hold project
+    after project. Earlier requests are counted by number and by the form's own label, which is there from creation,
+    not by `held`: that label arrives seconds later, so a burst filed in one minute would each have counted none.
+    A count we couldn't read holds nothing, because the reply must not promise a hold that the limit would refuse."""
     if k not in HOLDS or verified or not repo:
         return False
     try:
-        mine = get(f"/repos/{REPO}/issues?creator={login}&state=open&labels=held&per_page=50") or []
+        mine = get(f"/repos/{REPO}/issues?creator={login}&state=open&per_page=100") or []
     except Exception:
         return False
-    return len([i for i in mine if "pull_request" not in i]) < HOLD_LIMIT
+    names = lambda i: {l["name"] for l in i.get("labels", [])}
+    before = [i for i in mine if "pull_request" not in i and i["number"] < n and names(i) & HOLDS
+              and "verified-maintainer" not in names(i)]
+    return len(before) < HOLD_LIMIT
 
 
 def opened(now):
@@ -188,7 +193,7 @@ def opened(now):
     if k in AFFECTS:
         get, repo = (lambda path: call("GET", path)), project(issue.get("body"))
         labels, verified = verdict(login, repo, get)
-        held = hold(k, login, repo, verified, get)   # counted before this issue gets the label
+        held = hold(k, n, login, repo, verified, get)
         call("POST", f"/repos/{REPO}/issues/{n}/labels", {"labels": labels + (["held"] if held else [])})
         call("POST", f"/repos/{REPO}/issues/{n}/comments", {"body": confirmation(k, now, verified, held)})
         return
