@@ -136,6 +136,58 @@ class Verify(unittest.TestCase):
         failing = lambda path: (_ for _ in ()).throw(OSError("HTTP Error 503"))
         self.assertEqual(triage.verdict("m", "acme/widgets", failing), (["needs-look"], None))
 
+    # John, 2026-12-25 (his card on forge 719): a stop or pause we couldn't verify holds work at once.
+    def held_by(self, count=0, fail=False, labels=("stop",), first=1):
+        """The account's open issues: `count` of them numbered from `first`, each with `labels`."""
+        def get(path):
+            self.assertIn("creator=someone&state=open", path)
+            if fail:
+                raise OSError("HTTP Error 503")
+            return [{"number": first + i, "labels": [{"name": l} for l in labels]} for i in range(count)] \
+                + [{"number": 2, "labels": [{"name": "stop"}], "pull_request": {}}]
+        return get
+
+    def test_a_burst_filed_in_one_minute_is_still_limited(self):
+        # Review, 2026-12-25: counting the `held` label let five requests filed together all count zero. The count
+        # is by issue number and the form's own label, which no run has to add first.
+        burst = self.held_by(5, first=20)   # issues 20 to 24, none labeled held or unverified yet
+        got = [triage.hold("stop", n, "someone", "acme/widgets", False, burst) for n in range(20, 25)]
+        self.assertEqual(got, [True, True, True, False, False])
+        # a verified request, another kind of request and a later one don't count against the account
+        self.assertTrue(triage.hold("stop", 50, "someone", "a/b", False, self.held_by(5, labels=("stop", "verified-maintainer"))))
+        self.assertTrue(triage.hold("stop", 50, "someone", "a/b", False, self.held_by(5, labels=("fix", "unverified"))))
+        self.assertTrue(triage.hold("stop", 50, "someone", "a/b", False, self.held_by(5, first=51)))
+        self.assertFalse(triage.hold("stop", 50, "someone", "a/b", False, self.held_by(3, labels=("pause",))))
+
+    def test_an_unverified_stop_or_pause_holds_at_once(self):
+        for k in ("stop", "pause"):
+            for verified in (False, None):
+                self.assertTrue(triage.hold(k, 9, "someone", "acme/widgets", verified, self.held_by(2)))
+                text = triage.confirmation(k, NOW, verified, held=True)
+                self.assertIn("Nothing new will go to this project while a person checks", text)
+                self.assertIn("The hold is in effect by 1:00 PM CT", text)
+                self.assertIn("If it doesn't, this issue will say so and the hold ends", text)
+                self.assertNotIn("for good", text)          # a hold, not the stop itself
+                self.assertNotIn("not in effect", text)
+        self.assertIn("couldn't confirm", triage.confirmation("stop", NOW, False, held=True))
+        self.assertIn("fault on our side", triage.confirmation("stop", NOW, None, held=True))
+        self.assertNotIn("couldn't confirm", triage.confirmation("stop", NOW, None, held=True))
+        self.assertTrue(triage.hold("stop", 9, "someone", "nunit/*", False, self.held_by(0)))
+
+    def test_what_is_never_held(self):
+        no = lambda *a: self.fail("nothing to count")
+        self.assertFalse(triage.hold("stop", 9, "someone", "acme/widgets", True, no))       # verified: the real path
+        self.assertFalse(triage.hold("stop", 9, "someone", None, False, no))                # no project named
+        for k in ("fix", "problem", "site", "contact"):                                  # only stop and pause
+            self.assertFalse(triage.hold(k, 9, "someone", "acme/widgets", False, no))
+            self.assertNotIn("hold", triage.confirmation(k, NOW, False, held=True))
+        # one account can't hold project after project, and a count we couldn't read promises nothing
+        self.assertFalse(triage.hold("stop", 9, "someone", "acme/widgets", False, self.held_by(triage.HOLD_LIMIT)))
+        self.assertFalse(triage.hold("pause", 9, "someone", "acme/widgets", None, self.held_by(fail=True)))
+        self.assertIn("not in effect", triage.confirmation("stop", NOW, False, held=False))
+        self.assertIn("in effect by", triage.confirmation("stop", NOW, True, held=True))  # verified wording wins
+        self.assertIn("for good", triage.confirmation("stop", NOW, True, held=True))
+
     def test_owner_member_or_merger_is_verified(self):
         self.assertTrue(triage.maintainer_signs("acme", "acme/widgets", self.fake()))
         self.assertTrue(triage.maintainer_signs("m", "acme/widgets", self.fake(assoc="MEMBER")))

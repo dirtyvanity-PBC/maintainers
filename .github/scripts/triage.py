@@ -11,7 +11,9 @@ requests, public GitHub data must show the filer maintains that repo, or for `ow
 organization (`maintainer_signs`). From anyone else the request is not in effect, and it is flagged `needs-look` so a
 person reads it in case we failed to recognize a real maintainer (the hourly check marks a stop or pause overdue
 after its hour). The replies promise no time: only what the README already says. A check that
-could not run is never reported as a refusal. Nothing is posted in the target project to ask.
+could not run is never reported as a refusal. A stop or a pause we couldn't verify still holds our work at once (the
+label `held`, which oss-contributions' `tools/maintainers.py` turns into a hold row), for at most HOLD_LIMIT projects
+an account; it stands only if the check confirms a maintainer asked (John, 2026-12-25). Nothing is posted in the target project to ask.
 A flag only adds the label `needs-look`; nothing here closes an issue. Answered requests carry `answered`.
 """
 import datetime as dt
@@ -117,10 +119,24 @@ def look_hours(k):
     return PROMISE[k][0] if k in ("stop", "pause") else 48
 
 
-def confirmation(k, now, verified=True):
+HOLDS = {"stop", "pause"}   # held at once while a person checks, when we couldn't verify the filer
+HOLD_LIMIT = 3              # open unverified holds one account may have: past it, nothing is held
+
+
+def confirmation(k, now, verified=True, held=False):
     """The reply to a new request. verified: True, False (we looked and found no sign that the filer maintains the
-    project) or None (the check itself failed, which says nothing about the filer)."""
+    project) or None (the check itself failed, which says nothing about the filer). held: an unverified stop or
+    pause that holds our work at once while a person checks (the label `held`; John, 2026-12-25)."""
     by = lambda h: (now + dt.timedelta(hours=h)).astimezone(CT).strftime("%-I:%M %p CT on %b %-d")
+    if k in HOLDS and held and not verified:
+        why = ("Our automatic check that this account maintains the project didn't complete. That is a fault on our "
+               "side, not a finding about you." if verified is None else
+               "We couldn't confirm from public GitHub data that this account maintains the project, and only a "
+               "project's own maintainers can stop, pause or direct our work there.")
+        return (f"Received. Nothing new will go to this project while a person checks that this account maintains "
+                f"it. The hold is in effect by {by(PROMISE[k][0])}. {why} If the check confirms it, your request "
+                "stands as asked. If it doesn't, this issue will say so and the hold ends. A comment here saying how "
+                "you maintain the project (a link to a pull request you merged, for example) helps.")
     if k in AFFECTS and verified is None:
         return ("Received. Our automatic check that this account maintains the project didn't complete. That is a "
                 "fault on our side, not a finding about you. This request is labeled for a person's look.")
@@ -152,14 +168,34 @@ def verdict(login, repo, get):
     return (["verified-maintainer"], True) if signs else (["unverified", "needs-look"], False)
 
 
+def hold(k, n, login, repo, verified, get):
+    """True when an unverified stop or pause holds our work at once: a project is named, and fewer than HOLD_LIMIT
+    of the account's open stop and pause requests with a lower number are unverified. One account can't hold project
+    after project. Earlier requests are counted by number and by the form's own label, which is there from creation,
+    not by `held`: that label arrives seconds later, so a burst filed in one minute would each have counted none.
+    A count we couldn't read holds nothing, because the reply must not promise a hold that the limit would refuse."""
+    if k not in HOLDS or verified or not repo:
+        return False
+    try:
+        mine = get(f"/repos/{REPO}/issues?creator={login}&state=open&per_page=100") or []
+    except Exception:
+        return False
+    names = lambda i: {l["name"] for l in i.get("labels", [])}
+    before = [i for i in mine if "pull_request" not in i and i["number"] < n and names(i) & HOLDS
+              and "verified-maintainer" not in names(i)]
+    return len(before) < HOLD_LIMIT
+
+
 def opened(now):
     issue = json.load(open(os.environ["GITHUB_EVENT_PATH"]))["issue"]
     n, labels, login = issue["number"], [l["name"] for l in issue["labels"]], issue["user"]["login"]
     k = kind(labels)
     if k in AFFECTS:
-        labels, verified = verdict(login, project(issue.get("body")), lambda path: call("GET", path))
-        call("POST", f"/repos/{REPO}/issues/{n}/labels", {"labels": labels})
-        call("POST", f"/repos/{REPO}/issues/{n}/comments", {"body": confirmation(k, now, verified)})
+        get, repo = (lambda path: call("GET", path)), project(issue.get("body"))
+        labels, verified = verdict(login, repo, get)
+        held = hold(k, n, login, repo, verified, get)
+        call("POST", f"/repos/{REPO}/issues/{n}/labels", {"labels": labels + (["held"] if held else [])})
+        call("POST", f"/repos/{REPO}/issues/{n}/comments", {"body": confirmation(k, now, verified, held)})
         return
     call("POST", f"/repos/{REPO}/issues/{n}/comments", {"body": confirmation(k, now)})
     user = call("GET", f"/users/{login}")
