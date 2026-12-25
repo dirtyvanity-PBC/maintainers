@@ -9,7 +9,8 @@ Only a real maintainer of a project can do anything that affects it (John, 2026-
 body elses?", then "need real maintainer to do anything that affects us"). For stop, pause, fix and problem
 requests, public GitHub data must show the filer maintains that repo, or for `owner/*` belongs to that owner's
 organization (`maintainer_signs`). From anyone else the request is not in effect, and it is flagged `needs-look` so a
-person checks in case we failed to recognize a real maintainer: within the hour for a stop or a pause. A check that
+person reads it in case we failed to recognize a real maintainer (the hourly check marks a stop or pause overdue
+after its hour). The replies promise no time: only what the README already says. A check that
 could not run is never reported as a refusal. Nothing is posted in the target project to ask.
 A flag only adds the label `needs-look`; nothing here closes an issue. Answered requests carry `answered`.
 """
@@ -122,14 +123,12 @@ def confirmation(k, now, verified=True):
     by = lambda h: (now + dt.timedelta(hours=h)).astimezone(CT).strftime("%-I:%M %p CT on %b %-d")
     if k in AFFECTS and verified is None:
         return ("Received. Our automatic check that this account maintains the project didn't complete. That is a "
-                f"fault on our side, not a finding about you. A person will check by {by(look_hours(k))}, and this "
-                "issue will say what was decided.")
+                "fault on our side, not a finding about you. This request is labeled for a person's look.")
     if k in AFFECTS and not verified:
         return ("Thank you. We couldn't confirm from public GitHub data that this account maintains the project, and "
                 "only a project's own maintainers can stop, pause or direct our work there. So this request is not "
-                f"in effect yet. A person will check by {by(look_hours(k))}, in case we failed to recognize a "
-                "maintainer, and this issue will say what was decided. If you maintain the project, a comment here "
-                "saying how (a link to a pull request you merged, for example) helps.")
+                "in effect. A person reads it in case we failed to recognize a maintainer. If you maintain the "
+                "project, a comment here saying how (a link to a pull request you merged, for example) helps.")
     return {
         "stop": f"Received. No new pull requests, comments or issue claims will go to this project, for good. This is in effect by {by(1)}, and this issue will say when it is.",
         "pause": f"Received. Nothing new will go to this project until the date given (30 days if none). This is in effect by {by(1)}, and this issue will say when it is.",

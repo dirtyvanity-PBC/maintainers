@@ -69,12 +69,11 @@ class Verify(unittest.TestCase):
         self.assertEqual(triage.maintainer_signs("rando", "acme/widgets", self.fake(assoc="NONE")), [])
         for k in ("stop", "pause", "fix", "problem"):
             text = triage.confirmation(k, NOW, verified=False)
-            self.assertIn("not in effect yet", text)
+            self.assertIn("not in effect.", text)
             self.assertNotIn("in effect by", text)
-            self.assertNotIn("takes no effect", text)   # they were told a person looks, and when
-            self.assertIn("A person will check by", text)
-        self.assertIn("1:00 PM CT", triage.confirmation("stop", NOW, verified=False))    # within the hour
-        self.assertIn("Dec 14", triage.confirmation("fix", NOW, verified=False))         # two days
+            self.assertNotIn("takes no effect", text)
+            self.assertIn("A person reads it", text)      # what the README already says, and no more
+            self.assertNotIn(" CT ", text)                # no time is promised
 
     # nunit/*, 2026-12-25 (forge 719): a member of the organization asked us to stop at every repository and was told
     # 14 seconds later that the request "takes no effect". GitHub refuses a search for `repo:nunit/*`.
@@ -133,7 +132,7 @@ class Verify(unittest.TestCase):
             self.assertIn("fault on our side", text)
             self.assertNotIn("couldn't confirm", text)
             self.assertNotIn("in effect by", text)
-        self.assertIn("1:00 PM CT", triage.confirmation("stop", NOW, None))
+            self.assertNotIn(" CT ", text)                # no time is promised
         failing = lambda path: (_ for _ in ()).throw(OSError("HTTP Error 503"))
         self.assertEqual(triage.verdict("m", "acme/widgets", failing), (["needs-look"], None))
 
