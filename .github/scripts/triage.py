@@ -7,9 +7,10 @@ people"). Standard library only; reads the event file, never interpolates what a
 
 Only a real maintainer of a project can do anything that affects it (John, 2026-12-12: "could any rando pause any
 body elses?", then "need real maintainer to do anything that affects us"). For stop, pause, fix and problem
-requests, public GitHub data must show the filer maintains that repo (`maintainer_signs`). From anyone else the
-request takes no effect, the reply says a maintainer needs to file it, and it is flagged `needs-look` in case we
-failed to verify a real maintainer. Nothing is posted in the target project to ask.
+requests, public GitHub data must show the filer maintains that repo, or for `owner/*` belongs to that owner's
+organization (`maintainer_signs`). From anyone else the request is not in effect, and it is flagged `needs-look` so a
+person checks in case we failed to recognize a real maintainer: within the hour for a stop or a pause. A check that
+could not run is never reported as a refusal. Nothing is posted in the target project to ask.
 A flag only adds the label `needs-look`; nothing here closes an issue. Answered requests carry `answered`.
 """
 import datetime as dt
@@ -54,14 +55,17 @@ def spam_signs(issue, author_created, recent_titles, now):
 
 
 ROLES = {"OWNER", "MEMBER", "COLLABORATOR"}
+# For every repository of an owner (`owner/*`): COLLABORATOR is per repository, so it says nothing about the rest.
+ORG_ROLES = {"OWNER", "MEMBER"}
 
 
 AFFECTS = {"stop", "pause", "fix", "problem"}
 
 
 def project(body):
-    """The owner/name a request is about: the Project field, else the first github.com link's repo; or None."""
-    m = re.search(r"###\s*Project\s*\n+\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)\s*$", body or "", re.M)
+    """The project a request is about: the Project field, as owner/name or owner/* for every repository of an
+    owner (the form offers both), else the first github.com link's repo; or None."""
+    m = re.search(r"###\s*Project\s*\n+\s*([A-Za-z0-9_.-]+/(?:[A-Za-z0-9_.-]+|\*))\s*$", body or "", re.M)
     if m:
         return m.group(1)
     m = re.search(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)", body or "")
@@ -70,20 +74,33 @@ def project(body):
 
 def maintainer_signs(login, repo, get):
     """Public evidence that `login` has write access to `repo`: they own it, GitHub marks their issues or comments
-    there OWNER, MEMBER or COLLABORATOR, or they merged a pull request there. [] means unverified, not refused."""
-    owner = repo.split("/")[0]
+    there OWNER, MEMBER or COLLABORATOR, or they merged a pull request there. For `owner/*` the search covers every
+    repository of that owner and only OWNER or MEMBER counts (nunit/*, 2026-12-25: a member of the organization was
+    refused because GitHub rejects a search for `repo:nunit/*`). [] means we looked and found nothing. A search
+    that fails raises: the caller must not report "couldn't look" as "found nothing"."""
+    owner, name = repo.split("/")
     if login.lower() == owner.lower():
         return ["owns the repository"]
+    everywhere = name == "*"
+    where, roles = (f"org:{owner}", ORG_ROLES) if everywhere else (f"repo:{repo}", ROLES)
     out = []
-    found = get(f"/search/issues?q=repo:{repo}+commenter:{login}&per_page=20") or {}
-    found2 = get(f"/search/issues?q=repo:{repo}+author:{login}&per_page=20") or {}
-    if any(i.get("author_association") in ROLES for i in found2.get("items", [])):
+    try:
+        found = get(f"/search/issues?q={where}+commenter:{login}&per_page=20") or {}
+    except Exception:
+        if not everywhere:
+            raise
+        where = f"user:{owner}"   # the owner is a person's account, not an organization
+        found = get(f"/search/issues?q={where}+commenter:{login}&per_page=20") or {}
+    found2 = get(f"/search/issues?q={where}+author:{login}&per_page=20") or {}
+    if any(i.get("author_association") in roles for i in found2.get("items", [])):
         out.append("GitHub marks their issues there as a maintainer's")
     for i in found.get("items", [])[:5]:
         comments = get(i["comments_url"].replace("https://api.github.com", "") + "?per_page=100") or []
-        if any(c["user"]["login"].lower() == login.lower() and c.get("author_association") in ROLES for c in comments):
+        if any(c["user"]["login"].lower() == login.lower() and c.get("author_association") in roles for c in comments):
             out.append("GitHub marks their comments there as a maintainer's")
             break
+    if everywhere:   # who merged what is per repository, and says nothing about the owner's other repositories
+        return out
     merged = get(f"/search/issues?q=repo:{repo}+is:pr+is:merged&sort=updated&per_page=30") or {}
     for i in merged.get("items", [])[:30]:
         pr = get(f"/repos/{repo}/pulls/{i['number']}") or {}
@@ -93,13 +110,26 @@ def maintainer_signs(login, repo, get):
     return out
 
 
+def look_hours(k):
+    """Hours until a person has looked at a request we couldn't verify by ourselves. A stop or a pause keeps its own
+    promise: a real maintainer we failed to recognize must not wait two days to be heard."""
+    return PROMISE[k][0] if k in ("stop", "pause") else 48
+
+
 def confirmation(k, now, verified=True):
+    """The reply to a new request. verified: True, False (we looked and found no sign that the filer maintains the
+    project) or None (the check itself failed, which says nothing about the filer)."""
     by = lambda h: (now + dt.timedelta(hours=h)).astimezone(CT).strftime("%-I:%M %p CT on %b %-d")
+    if k in AFFECTS and verified is None:
+        return ("Received. Our automatic check that this account maintains the project didn't complete. That is a "
+                f"fault on our side, not a finding about you. A person will check by {by(look_hours(k))}, and this "
+                "issue will say what was decided.")
     if k in AFFECTS and not verified:
-        return ("Thank you. We couldn't confirm from public GitHub data that this account maintains the project, so "
-                "this request takes no effect: only a project's own maintainers can stop, pause or direct our work "
-                "there. If you maintain it, comment here and a person will check; otherwise, a maintainer of the "
-                "project can file this form themselves.")
+        return ("Thank you. We couldn't confirm from public GitHub data that this account maintains the project, and "
+                "only a project's own maintainers can stop, pause or direct our work there. So this request is not "
+                f"in effect yet. A person will check by {by(look_hours(k))}, in case we failed to recognize a "
+                "maintainer, and this issue will say what was decided. If you maintain the project, a comment here "
+                "saying how (a link to a pull request you merged, for example) helps.")
     return {
         "stop": f"Received. No new pull requests, comments or issue claims will go to this project, for good. This is in effect by {by(1)}, and this issue will say when it is.",
         "pause": f"Received. Nothing new will go to this project until the date given (30 days if none). This is in effect by {by(1)}, and this issue will say when it is.",
@@ -110,19 +140,27 @@ def confirmation(k, now, verified=True):
     }.get(k, "Received. A reply will be here within two days.")
 
 
+def verdict(login, repo, get):
+    """(labels, verified) for a request that affects a project. Verified only on a sign. No project named, or no
+    sign found: unverified, and a person looks. A check that failed is not a finding: no `unverified` label, a
+    person looks, and the reply says the fault is ours."""
+    if not repo:
+        return ["unverified", "needs-look"], False
+    try:
+        signs = maintainer_signs(login, repo, get)
+    except Exception:
+        return ["needs-look"], None
+    return (["verified-maintainer"], True) if signs else (["unverified", "needs-look"], False)
+
+
 def opened(now):
     issue = json.load(open(os.environ["GITHUB_EVENT_PATH"]))["issue"]
     n, labels, login = issue["number"], [l["name"] for l in issue["labels"]], issue["user"]["login"]
     k = kind(labels)
     if k in AFFECTS:
-        repo = project(issue.get("body"))
-        try:
-            signs = maintainer_signs(login, repo, lambda path: call("GET", path)) if repo else []
-        except Exception:  # a failed check is unverified, and a person looks
-            signs = []
-        labels = ["verified-maintainer"] if signs else ["unverified", "needs-look"]
+        labels, verified = verdict(login, project(issue.get("body")), lambda path: call("GET", path))
         call("POST", f"/repos/{REPO}/issues/{n}/labels", {"labels": labels})
-        call("POST", f"/repos/{REPO}/issues/{n}/comments", {"body": confirmation(k, now, bool(signs))})
+        call("POST", f"/repos/{REPO}/issues/{n}/comments", {"body": confirmation(k, now, verified)})
         return
     call("POST", f"/repos/{REPO}/issues/{n}/comments", {"body": confirmation(k, now)})
     user = call("GET", f"/users/{login}")
@@ -138,7 +176,8 @@ def opened(now):
 def due(issue):
     names = [l["name"] for l in issue["labels"]]
     k = kind(names)
-    hours = 48 if "unverified" in names else (PROMISE[k][0] if k else 48)  # an unverified request gets a person's look
+    # a request we couldn't verify gets a person's look: within the stop or pause promise, else two days
+    hours = look_hours(k) if "unverified" in names else (PROMISE[k][0] if k else 48)
     return dt.datetime.fromisoformat(issue["created_at"].replace("Z", "+00:00")) + dt.timedelta(hours=hours), hours
 
 

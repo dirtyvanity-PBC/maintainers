@@ -33,7 +33,13 @@ class Overdue(unittest.TestCase):
         self.assertEqual(triage.overdue_state(self.issue("contact", 40), NOW), "due-soon")
         self.assertEqual(triage.overdue_state(self.issue("stop", 2), NOW), "overdue")
         self.assertIsNone(triage.overdue_state(self.issue("stop", 2, "answered"), NOW))
-        self.assertIsNone(triage.overdue_state(self.issue("stop", 2, "unverified"), NOW))
+        # A stop or pause we couldn't verify keeps its hour: a real maintainer must not wait two days to be heard
+        # (nunit/*, 2026-12-25). Other unverified requests keep two days.
+        self.assertEqual(triage.overdue_state(self.issue("stop", 2, "unverified"), NOW), "overdue")
+        self.assertEqual(triage.overdue_state(self.issue("pause", 2, "unverified"), NOW), "overdue")
+        self.assertIsNone(triage.overdue_state(self.issue("stop", 0.5, "unverified"), NOW))
+        self.assertIsNone(triage.overdue_state(self.issue("fix", 30, "unverified"), NOW))
+        self.assertIsNone(triage.overdue_state(self.issue("problem", 30, "unverified"), NOW))
 
     def test_confirmation_names_the_promise(self):
         self.assertIn("A reply will be here by", triage.confirmation("contact", NOW))
@@ -63,8 +69,73 @@ class Verify(unittest.TestCase):
         self.assertEqual(triage.maintainer_signs("rando", "acme/widgets", self.fake(assoc="NONE")), [])
         for k in ("stop", "pause", "fix", "problem"):
             text = triage.confirmation(k, NOW, verified=False)
-            self.assertIn("takes no effect", text)
+            self.assertIn("not in effect yet", text)
             self.assertNotIn("in effect by", text)
+            self.assertNotIn("takes no effect", text)   # they were told a person looks, and when
+            self.assertIn("A person will check by", text)
+        self.assertIn("1:00 PM CT", triage.confirmation("stop", NOW, verified=False))    # within the hour
+        self.assertIn("Dec 14", triage.confirmation("fix", NOW, verified=False))         # two days
+
+    # nunit/*, 2026-12-25 (forge 719): a member of the organization asked us to stop at every repository and was told
+    # 14 seconds later that the request "takes no effect". GitHub refuses a search for `repo:nunit/*`.
+    ORG_FORM = "### Project\n\nnunit/*\n\n### Open pull requests"
+
+    def org(self, assoc=None, comment=None, refuse=()):
+        asked = []
+
+        def get(path):
+            asked.append(path)
+            if any(word in path for word in refuse) or "repo:nunit/*" in path:
+                raise OSError("HTTP Error 422: Validation Failed")
+            if "author:" in path:
+                return {"items": [{"author_association": assoc}]} if assoc else {"items": []}
+            if "commenter:" in path:
+                return {"items": [{"comments_url": "https://api.github.com/repos/nunit/nunit/issues/9/comments"}]}
+            if path.startswith("/repos/nunit/nunit/issues/9/comments"):
+                return [{"user": {"login": "OsirisTerje"}, "author_association": comment}] if comment else []
+            return {}
+        return get, asked
+
+    def test_every_repository_of_an_owner_is_a_project(self):
+        self.assertEqual(triage.project(self.ORG_FORM), "nunit/*")
+        self.assertIsNone(triage.project("### Project\n\nnunit/* and more\n"))
+        self.assertIsNone(triage.project("### Project\n\n*/*\n"))
+
+    def test_an_organization_member_is_verified_for_all_its_repositories(self):
+        get, asked = self.org(assoc="MEMBER")
+        self.assertEqual(triage.verdict("OsirisTerje", "nunit/*", get), (["verified-maintainer"], True))
+        self.assertTrue(all("repo:nunit/*" not in p for p in asked))
+        self.assertTrue(any("org:nunit+author:OsirisTerje" in p for p in asked))
+        get, _ = self.org(comment="OWNER")
+        self.assertEqual(triage.verdict("OsirisTerje", "nunit/*", get)[1], True)
+        self.assertEqual(triage.verdict("nunit", "nunit/*", lambda path: self.fail("the owner needs no search")),
+                         (["verified-maintainer"], True))
+
+    def test_a_stranger_or_a_one_repository_collaborator_is_not_verified_for_an_organization(self):
+        for assoc, comment in ((None, None), ("NONE", "CONTRIBUTOR"), ("COLLABORATOR", "COLLABORATOR")):
+            get, asked = self.org(assoc=assoc, comment=comment)
+            self.assertEqual(triage.verdict("someone", "nunit/*", get), (["unverified", "needs-look"], False))
+            self.assertTrue(all("is:merged" not in p for p in asked))   # a merge in one repository proves nothing here
+        self.assertEqual(triage.verdict("someone", None, lambda path: self.fail("no project, no search")),
+                         (["unverified", "needs-look"], False))
+
+    def test_a_personal_account_with_many_repositories_is_searched_as_a_user(self):
+        get, asked = self.org(assoc="OWNER", refuse=("org:",))
+        self.assertEqual(triage.verdict("helper", "someone/*", get)[1], True)
+        self.assertTrue(any("user:someone+author:helper" in p for p in asked))
+
+    def test_a_check_that_fails_is_not_reported_as_a_refusal(self):
+        get, _ = self.org(assoc="MEMBER", refuse=("/search/",))
+        labels, verified = triage.verdict("OsirisTerje", "nunit/*", get)
+        self.assertEqual((labels, verified), (["needs-look"], None))    # no `unverified`: we found nothing out
+        for k in ("stop", "pause", "fix", "problem"):
+            text = triage.confirmation(k, NOW, verified)
+            self.assertIn("fault on our side", text)
+            self.assertNotIn("couldn't confirm", text)
+            self.assertNotIn("in effect by", text)
+        self.assertIn("1:00 PM CT", triage.confirmation("stop", NOW, None))
+        failing = lambda path: (_ for _ in ()).throw(OSError("HTTP Error 503"))
+        self.assertEqual(triage.verdict("m", "acme/widgets", failing), (["needs-look"], None))
 
     def test_owner_member_or_merger_is_verified(self):
         self.assertTrue(triage.maintainer_signs("acme", "acme/widgets", self.fake()))
