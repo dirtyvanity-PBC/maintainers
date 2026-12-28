@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""Triage for the requests repo (John, 2026-12-12: "do we ensure we don't get spammed but also don't ignore good
-people"). Standard library only; reads the event file, never interpolates what a requester typed into a shell.
+"""Triage for the requests repo: keep spam out without ignoring good requests. Standard library only; reads the event file, never interpolates what a requester typed into a shell.
 
   triage.py opened   on a new issue: confirm it, and flag (never close) a likely spam request for a person's look
   triage.py overdue  hourly: label every open request past, or near, its promised time
 
-Only a real maintainer of a project can do anything that affects it (John, 2026-12-12: "could any rando pause any
-body elses?", then "need real maintainer to do anything that affects us"). For stop, pause, fix and problem
+Only a real maintainer of a project can do anything that affects it. For stop, pause, fix and problem
 requests, public GitHub data must show the filer maintains that repo, or for `owner/*` belongs to that owner's
 organization (`maintainer_signs`). From anyone else the request is not in effect, and it is flagged `needs-look` so a
 person reads it in case we failed to recognize a real maintainer (the hourly check marks a stop or pause overdue
 after its hour). The replies promise no time: only what the README already says. A check that
 could not run is never reported as a refusal. A stop or a pause we couldn't verify still holds our work at once (the
 label `held`, which oss-contributions' `tools/maintainers.py` turns into a hold row), for at most HOLD_LIMIT projects
-an account; it stands only if the check confirms a maintainer asked (John, 2026-12-25). Nothing is posted in the target project to ask.
+an account; it stands only if the check confirms a maintainer asked. Nothing is posted in the target project to ask.
 A flag only adds the label `needs-look`; nothing here closes an issue. Answered requests carry `answered`.
 """
 import datetime as dt
@@ -126,7 +124,7 @@ HOLD_LIMIT = 3              # open unverified holds one account may have: past i
 def confirmation(k, now, verified=True, held=False):
     """The reply to a new request. verified: True, False (we looked and found no sign that the filer maintains the
     project) or None (the check itself failed, which says nothing about the filer). held: an unverified stop or
-    pause that holds our work at once while a person checks (the label `held`; John, 2026-12-25)."""
+    pause that holds our work at once while a person checks (the label `held`)."""
     by = lambda h: (now + dt.timedelta(hours=h)).astimezone(CT).strftime("%-I:%M %p CT on %b %-d")
     if k in HOLDS and held and not verified:
         why = ("Our automatic check that this account maintains the project didn't complete. That is a fault on our "
