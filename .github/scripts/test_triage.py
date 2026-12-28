@@ -136,7 +136,7 @@ class Verify(unittest.TestCase):
         failing = lambda path: (_ for _ in ()).throw(OSError("HTTP Error 503"))
         self.assertEqual(triage.verdict("m", "acme/widgets", failing), (["needs-look"], None))
 
-    # John, 2026-12-25 (his card on forge 719): a stop or pause we couldn't verify holds work at once.
+    # A stop or pause we couldn't verify holds work at once.
     def held_by(self, count=0, fail=False, labels=("stop",), first=1):
         """The account's open issues: `count` of them numbered from `first`, each with `labels`."""
         def get(path):
